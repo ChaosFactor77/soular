@@ -90,7 +90,7 @@ for (const sample of samples) {
     }
     for (const center of chart.bodygraph.openCenters) assert.ok(!defined.has(center));
     assert.equal(chart.bodygraph.openCenters.length + defined.size, 9);
-    assert.match(chart.bodygraph.profile, /^[1-6]\\/[1-6]$/);
+    assert.match(chart.bodygraph.profile, /^[1-6][/][1-6]$/);
     assert.ok(chart.bodygraph.type && chart.bodygraph.authority);
   });
 }
