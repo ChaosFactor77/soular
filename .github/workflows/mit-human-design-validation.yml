@@ -1,0 +1,28 @@
+name: MIT Human Design candidate validation
+
+on:
+  push:
+    branches:
+      - feature/chart-calculation-foundation
+    paths:
+      - 'experiments/mit-human-design/**'
+      - '.github/workflows/mit-human-design-validation.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  compare-candidate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: experiments/mit-human-design
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install MIT candidate dependencies
+        run: npm install --no-audit --no-fund
+      - name: Compare independent astronomy references and bodygraph structure
+        run: npm test
