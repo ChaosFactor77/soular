@@ -1,0 +1,14 @@
+{
+  "name": "soular-swiss-ephemeris-experiment",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "demo": "node demo.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@js-temporal/polyfill": "0.5.1",
+    "@swisseph/node": "1.5.0"
+  }
+}
