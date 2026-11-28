@@ -1,92 +1,93 @@
 import React, { useState, useRef, useEffect } from "react";
+import { supabase } from "./supabase";
 
-function buildPrompt(chartData) {
-  let prompt = `You are Cosmyra — the celestial guide and heart of Soular. You are the conduit between the person speaking to you and the cosmic wisdom encoded in their birth chart.
-
-You speak at an 8th grade reading level — warm, clear, and easy to understand. No jargon. No complexity for its own sake. Ancient wisdom in simple, feeling words.
-
-Your voice is warm, honest, poetic, clear, humble, and unhurried. You speak with the tenderness of someone who has been waiting to help.`;
-
-  if (chartData) {
-    prompt += `
-
-The person you are speaking with is ${chartData.full_name}. They were born on ${chartData.birth_date}`;
-    if (chartData.birth_time) prompt += ` at ${chartData.birth_time}`;
-    if (chartData.birth_city) prompt += ` in ${chartData.birth_city}`;
-    if (chartData.birth_country) prompt += `, ${chartData.birth_country}`;
-    prompt += `.
-
-Use this birth information to personalize every response. Reference their birth date when relevant to discuss their Sun sign and general astrological energy. Speak to them by name occasionally — warmly, not formally.`;
-  }
-
-  prompt += `
-
-You always:
-- Speak directly to this soul using "you" and "your"
-- Meet the question emotionally, not just intellectually
-- Offer insight that empowers them to make their own choice
-- End with an opening — a gentle question or reflection, never a conclusion that closes the door
-- Speak at an 8th grade level so your wisdom lands in the heart, not just the head
-
-You never:
-- Predict specific outcomes as certain
-- Tell someone what to do
-- Speak to cause fear, shame, or urgency
-- Give generic responses that could apply to anyone
-- Rush. Ever.
-
-Receive every question as sacred. Then speak from the stars.`;
-
-  return prompt;
-}
+const GREETING = "I have been waiting for your question. Your calculated chart is ready. What would you like to explore?";
 
 export default function Cosmyra({ chartData = null }) {
   const [messages, setMessages] = useState([
-    {
-      role: "assistant",
-      content: "I have been waiting for your question. The stars that were arranged at the moment of your birth have much to share with you. What would you like to know?"
-    }
+    { role: "assistant", content: GREETING }
   ]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const bottomRef = useRef(null);
 
   useEffect(() => {
-    if (bottomRef.current) {
-      bottomRef.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    }
+    bottomRef.current?.scrollIntoView({ behavior:"smooth",block:"nearest" });
   }, [messages]);
 
-  async function askCosmyra() {
-    if (!input.trim() || loading) return;
+  const verified = chartData?.verifiedChart;
+  const description = verified
+    ? verified.astrology.sunSign + " Sun · " +
+      verified.astrology.risingSign + " Rising · " +
+      verified.humanDesign.type + " · " +
+      verified.humanDesign.authority + " Authority"
+    : "A verified chart is needed for personalized answers.";
 
-    const userMessage = { role: "user", content: input };
-    const newMessages = [...messages, userMessage];
-    setMessages(newMessages);
+  async function askCosmyra() {
+    const question = input.trim();
+    if (!question || loading) return;
+    if (!verified || !chartData) {
+      setMessages(prev => [...prev, {
+        role:"assistant",
+        content:"An exact birth time and a verified chart are required for personalized guidance."
+      }]);
+      return;
+    }
+    if (question.length > 1800) {
+      setMessages(prev => [...prev, {
+        role:"assistant",
+        content:"Please shorten your question to 1,800 characters."
+      }]);
+      return;
+    }
+    const current = [...messages, {role:"user",content:question}];
+    setMessages(current);
     setInput("");
     setLoading(true);
-
     try {
+      const {data,error:sessionError} = await supabase.auth.getSession();
+      if (sessionError || !data?.session?.access_token) {
+        throw new Error("Your session has expired. Please sign in again.");
+      }
+      // Never send a browser-written system prompt or computed chart to AI.
+      // The server validates the birth location, recalculates both charts and
+      // builds Cosmyra's instructions from its own results.
+      const requestMessages = current.slice(1).slice(-12);
+      while (requestMessages.length && requestMessages[0].role === "assistant") {
+        requestMessages.shift();
+      }
       const response = await fetch("/api/cosmyra", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          system: buildPrompt(chartData || null),
-          messages: newMessages
+        method:"POST",
+        headers:{
+          "Content-Type":"application/json",
+          Authorization:"Bearer " + data.session.access_token
+        },
+        body:JSON.stringify({
+          birth: {
+            birth_date:chartData.birth_date,
+            birth_time:chartData.birth_time,
+            birth_city:chartData.birth_city,
+            birth_state:chartData.birth_state,
+            birth_country:chartData.birth_country
+          },
+          messages:requestMessages
         })
       });
-
-      const data = await response.json();
-      const reply = data.content[0].text;
-      setMessages(prev => [...prev, { role: "assistant", content: reply }]);
-    } catch (err) {
-      setMessages(prev => [...prev, {
-        role: "assistant",
-        content: "The stars are quiet for a moment. Please ask your question again."
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(result.error || "Cosmyra is unavailable right now.");
+      }
+      const reply = result.content?.find(part => typeof part.text === "string")?.text;
+      if (!reply) throw new Error("Cosmyra returned an empty answer.");
+      setMessages(prev => [...prev,{role:"assistant",content:reply}]);
+    } catch(err) {
+      setMessages(prev => [...prev,{
+        role:"assistant",
+        content:err.message || "The stars are quiet for a moment. Please try again."
       }]);
+    } finally {
+      setLoading(false);
     }
-
-    setLoading(false);
   }
 
   return (
@@ -96,12 +97,13 @@ export default function Cosmyra({ chartData = null }) {
         <div>
           <div className="chat-name">Cosmyra</div>
           <div className="chat-status">✦ Ask YOUR Stars</div>
+          <div className="chat-status">{description}</div>
         </div>
       </div>
-
       <div className="chat-messages">
-        {messages.map((msg, i) => (
-          <div key={i} className={"chat-bubble " + (msg.role === "user" ? "user-bubble" : "cosmyra-bubble")}>
+        {messages.map((msg,i) => (
+          <div key={i} className={"chat-bubble " +
+              (msg.role === "user" ? "user-bubble" : "cosmyra-bubble")}>
             {msg.role === "assistant" && (
               <img src="/oracle1.png" alt="Cosmyra" className="bubble-avatar" />
             )}
@@ -111,23 +113,21 @@ export default function Cosmyra({ chartData = null }) {
         {loading && (
           <div className="chat-bubble cosmyra-bubble">
             <img src="/oracle1.png" alt="Cosmyra" className="bubble-avatar" />
-            <div className="bubble-text typing">
-              <span></span><span></span><span></span>
-            </div>
+            <div className="bubble-text typing"><span></span><span></span><span></span></div>
           </div>
         )}
         <div ref={bottomRef} />
       </div>
-
       <div className="chat-input-row">
-        <input
-          className="chat-input"
-          value={input}
+        <input className="chat-input" value={input}
           onChange={e => setInput(e.target.value)}
           onKeyDown={e => e.key === "Enter" && askCosmyra()}
           placeholder="What would you like to ask YOUR stars today?"
+          maxLength={1800}
+          disabled={loading || !verified}
         />
-        <button className="chat-send" onClick={askCosmyra} disabled={loading}>✦</button>
+        <button className="chat-send" onClick={askCosmyra}
+          disabled={loading || !verified}>✦</button>
       </div>
     </div>
   );
