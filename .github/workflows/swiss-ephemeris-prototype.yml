@@ -1,0 +1,30 @@
+name: Swiss Ephemeris prototype tests
+
+on:
+  push:
+    branches:
+      - feature/chart-calculation-foundation
+    paths:
+      - 'experiments/swiss-ephemeris/**'
+      - '.github/workflows/swiss-ephemeris-prototype.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  prototype:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: experiments/swiss-ephemeris
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated prototype libraries
+        run: npm install --no-audit --no-fund
+      - name: Run time conversion tests
+        run: npm test
+      - name: Run fictional chart demo and check Swiss ephemeris files
+        run: npm run demo
