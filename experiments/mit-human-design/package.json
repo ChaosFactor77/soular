@@ -1,0 +1,8 @@
+{
+  "name": "soular-mit-human-design-evaluation",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test" },
+  "dependencies": { "free-human-design": "2.0.0" }
+}
