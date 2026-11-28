@@ -1,0 +1,36 @@
+name: Soular website integration checks
+
+on:
+  push:
+    branches:
+      - feature/chart-calculation-foundation
+    paths:
+      - 'src/**'
+      - 'api/**'
+      - 'tests/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'experiments/mit-human-design/**'
+      - '.github/workflows/soular-website-integration.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Soular and calculator dependencies
+        run: npm install --no-audit --no-fund
+      - name: Test server-side chart and Cosmyra security checks
+        run: npm run test:integration
+      - name: Build the existing Soular website without deployment
+        env:
+          CI: 'true'
+          GENERATE_SOURCEMAP: 'false'
+        run: npm run build
