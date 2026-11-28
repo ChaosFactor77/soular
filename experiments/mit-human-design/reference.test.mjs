@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { computeChart, CHANNELS, CENTERS } = require('free-human-design');
+const { computeChart } = require('./node-corrected.cjs');
+const { CHANNELS, CENTERS } = require('free-human-design');
 const { license, version } = require('free-human-design/package.json');
 
 function angularDifference(a, b) {
