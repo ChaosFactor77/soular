@@ -27,3 +27,20 @@ This is NOT a complete accuracy certification. Before public use:
 * Do not merge or deploy without explicit approval.
 
 This folder does not change Soular's live website or existing application code.
+
+## Lunar true-node accuracy investigation
+
+The original candidate uses a short five-term analytic true-node formula. On
+one fictional 1990 chart, its lunar node differed from the independent Moshier
+true-node reference by **0.2474 degrees**, exceeding the agreed 0.1-degree
+tolerance and potentially changing Human Design line assignments.
+
+`node-corrected.cjs` is an experimental local wrapper: it derives the lunar
+orbital ascending node from the Moon's position and velocity using
+`astronomia`, then recalculates the North/South Node activations and all
+derived BodyGraph properties. Other planets are not modified. This is NOT an
+upstream fix, not a replacement for independent Swiss comparisons, and not
+connected to the live site.
+
+The corrected nodes must be checked independently, including *both* the
+Personality and Design moments, multiple eras, and locations, before launch.
