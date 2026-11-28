@@ -44,3 +44,22 @@ connected to the live site.
 
 The corrected nodes must be checked independently, including *both* the
 Personality and Design moments, multiple eras, and locations, before launch.
+
+## Gate/line boundary correction and private reference validation
+
+The MIT candidate's upstream mapping starts the gate wheel at 302° 02' 30"
+for Gate 41, rather than 302° 00' 00" (2° Aquarius). Near a line boundary,
+that 0.0416667° offset changes the resulting line. The isolated adapter in
+`node-corrected.cjs` now remaps **all 26** planetary activations from their
+longitudes using the conventional 302° Gate 41 anchor, in addition to its
+geometric true-node correction. It also updates the returned hexagram/profile
+fields and derived BodyGraph to avoid inconsistent outputs.
+
+A trusted chart was privately compared against an independent Swiss Ephemeris
+(Moshier mode) implementation using this same corrected mandala geometry.
+The full 26 gate-line activations agreed. **No names, actual birth details,
+reference PDF, or personal chart values are committed to this public repo**.
+All public reproducible tests use fictional examples and generic boundaries.
+The private comparison does not itself prove that the npm package has been run
+end-to-end on the personal chart. This remains a production validation task,
+as does handling nonexistent/ambiguous times and chart rendering.
