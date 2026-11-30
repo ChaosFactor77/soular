@@ -4,10 +4,11 @@ const { chartFromRequest } = require('./chart.js');
 const { toBasicPreview } = require('./_lib/preview.cjs');
 const { BirthInputError } = require('./_lib/chart.cjs');
 const { BirthplaceError } = require('./_lib/location.cjs');
+const { checkProductionPreviewLimit } = require('./_lib/preview-rate-limit.cjs');
 
-// Defense-in-depth for development previews only. This per-instance limit is
-// NOT sufficient in distributed serverless production. Require a durable edge
-// rate limiter / abuse protection before setting PREVIEW_PUBLIC_ENABLED=true.
+// Per-instance rate limiting for local and preview deployments.
+// Public production requests instead use a shared atomic Redis limiter,
+// which fails closed if configuration or connectivity is missing.
 const windows = new Map();
 const WINDOW_MS = 10 * 60 * 1000;
 const MAX_REQUESTS = 5;
@@ -48,7 +49,18 @@ async function handler(req,res) {
       JSON.stringify(req.body).length > 1600) {
     return res.status(422).json({error:'Enter your birth date, exact time and birthplace.'});
   }
-  if (!allowed(req)) return res.status(429).json({error:'Too many previews. Please try again later.'});
+  if (process.env.VERCEL_ENV === 'production') {
+    const limit = await checkProductionPreviewLimit(req);
+    if (!limit.allowed) {
+      if (limit.unavailable) {
+        return res.status(503).json({error:'Free chart preview is temporarily unavailable.'});
+      }
+      res.setHeader('Retry-After', String(limit.retryAfter || 60));
+      return res.status(429).json({error:'Too many previews. Please try again later.'});
+    }
+  } else if (!allowed(req)) {
+    return res.status(429).json({error:'Too many previews. Please try again later.'});
+  }
   try {
     // No Supabase write, no account creation, no AI provider call.
     const chart = chartFromRequest(req.body);
