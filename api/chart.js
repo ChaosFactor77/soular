@@ -1,6 +1,8 @@
 const { authenticatedDatabase, AuthenticationError } = require('./_lib/auth.cjs');
 const { BirthplaceError, resolveBirthplace } = require('./_lib/location.cjs');
 const { BirthInputError, createVerifiedChart } = require('./_lib/chart.cjs');
+const { toBasicPreview } = require('./_lib/preview.cjs');
+const { memberCanUseDeepReading } = require('./_lib/entitlements.cjs');
 
 function chartFromRequest(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
@@ -21,8 +23,15 @@ async function handler(req,res) {
   if (req.method !== 'POST') return res.status(405).json({error:'Method not allowed.'});
   try {
     // Require a real Supabase user, even for chart calculations.
-    await authenticatedDatabase(req);
-    return res.status(200).json({chart:chartFromRequest(req.body)});
+    const {db,user} = await authenticatedDatabase(req);
+    const hasFullAccess = await memberCanUseDeepReading(db,user.id);
+    const chart = chartFromRequest(req.body);
+    const preview = toBasicPreview(chart);
+    // Free accounts receive only the basic fields, not channels/gates or
+    // the complete calculation. Deeper analysis requires a verified tier.
+    return res.status(200).json(hasFullAccess
+      ? {preview, chart}
+      : {preview});
   } catch(err) {
     if (err instanceof AuthenticationError) {
       return res.status(401).json({error:'Please sign in before generating a chart.'});

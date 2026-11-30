@@ -3,12 +3,16 @@ const { BirthInputError } = require('./_lib/chart.cjs');
 const { BirthplaceError } = require('./_lib/location.cjs');
 const { chartFromRequest } = require('./chart.js');
 const { parseChatMessages, makeCosmyraPrompt, ChatInputError } = require('./_lib/cosmyra-prompt.cjs');
+const { memberCanUseDeepReading } = require('./_lib/entitlements.cjs');
 
 async function handler(req,res) {
   res.setHeader('Cache-Control','no-store');
   if (req.method !== 'POST') return res.status(405).json({error:'Method not allowed.'});
   try {
-    const {user} = await authenticatedDatabase(req);
+    const {db,user} = await authenticatedDatabase(req);
+    if (!await memberCanUseDeepReading(db,user.id)) {
+      return res.status(403).json({error:'Cosmyra in-depth readings require an active Cosmic or Oracle membership.'});
+    }
     const messages = parseChatMessages(req.body);
     // Do not accept chart or prompt from browser. Recompute on trusted server.
     // A valid account may calculate its own chart; no other user's data is read.
