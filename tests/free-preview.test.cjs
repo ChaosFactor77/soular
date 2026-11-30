@@ -53,3 +53,47 @@ test('public preview denies non-POST methods',async()=>{
  await publicEndpoint({method:'GET',headers:{},body:{}},res);
  assert.equal(state.status,405);
 });
+
+test('public preview remains disabled in production unless explicitly enabled',async()=>{
+ const oldVercel=process.env.VERCEL_ENV;
+ const oldEnabled=process.env.PREVIEW_PUBLIC_ENABLED;
+ try{
+   process.env.VERCEL_ENV='production';
+   delete process.env.PREVIEW_PUBLIC_ENABLED;
+   const {res,state}=response();
+   await publicEndpoint({method:'POST',headers:{'x-forwarded-for':'test-preview-production-gate'},body:fixture},res);
+   assert.equal(state.status,503);
+   assert.equal(state.payload.preview,undefined);
+ }finally{
+   if(oldVercel===undefined)delete process.env.VERCEL_ENV;
+   else process.env.VERCEL_ENV=oldVercel;
+   if(oldEnabled===undefined)delete process.env.PREVIEW_PUBLIC_ENABLED;
+   else process.env.PREVIEW_PUBLIC_ENABLED=oldEnabled;
+ }
+});
+test('guest requests are throttled without returning chart or birth details',async()=>{
+ const invalid={...fixture,birth_city:'UnknownFantasyTownXYZ'};
+ const headers={'x-forwarded-for':'test-preview-throttle-unique'};
+ for(let i=0;i<5;i++){
+   const {res,state}=response();
+   await publicEndpoint({method:'POST',headers,body:invalid},res);
+   assert.equal(state.status,422);
+ }
+ const {res,state}=response();
+ await publicEndpoint({method:'POST',headers,body:invalid},res);
+ assert.equal(state.status,429);
+ assert.equal(state.payload.preview,undefined);
+ assert.equal(JSON.stringify(state.payload).includes(fixture.birth_date),false);
+});
+test('free entry points and privacy links stay accessible without signup',()=>{
+ const fs=require('node:fs');
+ const path=require('node:path');
+ const app=fs.readFileSync(path.join(__dirname,'../src/App.js'),'utf8');
+ const auth=fs.readFileSync(path.join(__dirname,'../src/Auth.js'),'utf8');
+ assert.ok(app.includes('className="btn-primary">View your free chart</a>'));
+ assert.ok(app.includes('setPage("preview"); }} className="btn-primary">View your free chart</a>'));
+ assert.ok(app.includes('<a href="/privacy.html">Privacy</a>'));
+ assert.ok(app.includes('<a href="/terms.html">Terms</a>'));
+ assert.ok(auth.includes('placeholder="Your name"'));
+ assert.ok(!auth.includes('placeholder="Lainie Sisson"'));
+});
