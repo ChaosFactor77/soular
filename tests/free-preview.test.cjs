@@ -215,3 +215,38 @@ test('invalid or missing trusted IP is blocked in production despite spoofed for
  assert.equal(trustedClientIp({headers:{'x-vercel-forwarded-for':'not-an-ip'}}),null);
  assert.equal(trustedClientIp({headers:{'x-vercel-forwarded-for':'203.0.113.45, 198.51.100.7'}}),'203.0.113.45');
 });
+
+test('production shared-counter outage fails closed',async()=>{
+ const previous={
+   vercel:process.env.VERCEL_ENV,
+   enabled:process.env.PREVIEW_PUBLIC_ENABLED,
+   url:process.env.UPSTASH_REDIS_REST_URL,
+   token:process.env.UPSTASH_REDIS_REST_TOKEN,
+   fetch:global.fetch,
+   error:console.error
+ };
+ try{
+   process.env.VERCEL_ENV='production';
+   process.env.PREVIEW_PUBLIC_ENABLED='true';
+   process.env.UPSTASH_REDIS_REST_URL='https://example-counter.upstash.io';
+   process.env.UPSTASH_REDIS_REST_TOKEN='test-only-server-secret';
+   let attempted=0;
+   global.fetch=async()=>{attempted++;throw new Error('mock network outage');};
+   console.error=()=>{};
+   const {res,state}=response();
+   await publicEndpoint({method:'POST',headers:{'x-vercel-forwarded-for':'203.0.113.50'},body:fixture},res);
+   assert.equal(attempted,1);
+   assert.equal(state.status,503);
+   assert.equal(state.payload.preview,undefined);
+ }finally{
+   console.error=previous.error;
+   global.fetch=previous.fetch;
+   for(const [name,key] of [
+     ['VERCEL_ENV','vercel'],['PREVIEW_PUBLIC_ENABLED','enabled'],
+     ['UPSTASH_REDIS_REST_URL','url'],['UPSTASH_REDIS_REST_TOKEN','token']
+   ]) {
+     if(previous[key]===undefined)delete process.env[name];
+     else process.env[name]=previous[key];
+   }
+ }
+});
