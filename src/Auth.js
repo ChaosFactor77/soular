@@ -15,6 +15,10 @@ export default function Auth({ onAuth }) {
   }
 
   async function handleSubmit() {
+    if (!supabase) {
+      setError("Member sign-in is unavailable in this testing preview.");
+      return;
+    }
     setLoading(true);
     setError("");
 
@@ -48,6 +52,10 @@ export default function Auth({ onAuth }) {
       <div className="auth-card">
         <div className="auth-logo">Soular</div>
         <p className="auth-tagline">Your soul. Your stars. Your journey.</p>
+        {!supabase && <p className="auth-error" role="status">
+          Member accounts are unavailable in this testing preview.
+          You can still explore your free chart without signing in.
+        </p>}
 
         <div className="auth-tabs">
           <button
@@ -95,7 +103,7 @@ export default function Auth({ onAuth }) {
             onChange={e => setNoticeAccepted(e.target.checked)} />
           <span>I understand that creating an account stores my email and authentication information. Birth-chart saving and marketing are separate choices.</span>
         </label>}
-        <button className="auth-submit" onClick={handleSubmit} disabled={loading}>
+        <button className="auth-submit" onClick={handleSubmit} disabled={loading || !supabase}>
           {loading ? "One moment..." : mode === "signup" ? "Create my account" : "Sign in"}
         </button>
 

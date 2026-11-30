@@ -25,6 +25,7 @@ export default function BirthForm({ user, onComplete, onBack }) {
     }
     setLoading(true);
     try {
+      if (!supabase) throw new Error("Member accounts are unavailable in this testing preview.");
       const {data,error:sessionError}=await supabase.auth.getSession();
       if (sessionError || !data?.session?.access_token || !user?.id) {
         throw new Error("Please sign in to continue.");

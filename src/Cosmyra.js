@@ -45,6 +45,7 @@ export default function Cosmyra({ chartData = null }) {
     setInput("");
     setLoading(true);
     try {
+      if (!supabase) throw new Error("Member accounts are unavailable in this testing preview.");
       const {data,error:sessionError} = await supabase.auth.getSession();
       if (sessionError || !data?.session?.access_token) {
         throw new Error("Your session has expired. Please sign in again.");
