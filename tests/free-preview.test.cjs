@@ -250,3 +250,74 @@ test('production shared-counter outage fails closed',async()=>{
    }
  }
 });
+
+
+test('preview redis opt-in uses Vercel-provided KV credentials and throttles the sixth request',async()=>{
+ const vars=['VERCEL_ENV','PREVIEW_REDIS_TEST_ENABLED','KV_REST_API_URL','KV_REST_API_TOKEN',
+   'UPSTASH_REDIS_REST_URL','UPSTASH_REDIS_REST_TOKEN'];
+ const prior=Object.fromEntries(vars.map(k=>[k,process.env[k]]));
+ const oldFetch=global.fetch;
+ try {
+   process.env.VERCEL_ENV='preview';
+   process.env.PREVIEW_REDIS_TEST_ENABLED='true';
+   process.env.KV_REST_API_URL='https://example-preview.upstash.io';
+   process.env.KV_REST_API_TOKEN='fictional-preview-secret';
+   delete process.env.UPSTASH_REDIS_REST_URL;
+   delete process.env.UPSTASH_REDIS_REST_TOKEN;
+   let calls=0;
+   global.fetch=async(url,options)=>{
+     calls++;
+     assert.equal(url,'https://example-preview.upstash.io/');
+     assert.equal(options.headers.Authorization,'Bearer fictional-preview-secret');
+     assert.equal(JSON.parse(options.body)[0],'EVAL');
+     assert.ok(!options.body.includes('203.0.113.60'));
+     assert.ok(!options.body.includes(fixture.birth_date));
+     return {ok:true,json:async()=>({result:calls<=5?[1,0]:[0,90]})};
+   };
+   for(let i=0;i<6;i++){
+     const {res,state}=response();
+     await publicEndpoint({method:'POST',headers:{'x-vercel-forwarded-for':'203.0.113.60'},body:fixture},res);
+     assert.equal(state.status,i<5?200:429);
+     if(i===5){
+       assert.equal(state.headers['Retry-After'],'90');
+       assert.equal(state.payload.preview,undefined);
+     }
+   }
+   assert.equal(calls,6);
+ } finally {
+   global.fetch=oldFetch;
+   for(const k of vars){
+     if(prior[k]===undefined)delete process.env[k];
+     else process.env[k]=prior[k];
+   }
+ }
+});
+
+test('preview redis outage fails closed when explicitly enabled',async()=>{
+ const vars=['VERCEL_ENV','PREVIEW_REDIS_TEST_ENABLED','KV_REST_API_URL','KV_REST_API_TOKEN',
+   'UPSTASH_REDIS_REST_URL','UPSTASH_REDIS_REST_TOKEN'];
+ const prior=Object.fromEntries(vars.map(k=>[k,process.env[k]]));
+ const oldFetch=global.fetch;
+ const oldError=console.error;
+ try{
+   process.env.VERCEL_ENV='preview';
+   process.env.PREVIEW_REDIS_TEST_ENABLED='true';
+   process.env.KV_REST_API_URL='https://example-preview.upstash.io';
+   process.env.KV_REST_API_TOKEN='fictional-preview-secret';
+   delete process.env.UPSTASH_REDIS_REST_URL;
+   delete process.env.UPSTASH_REDIS_REST_TOKEN;
+   global.fetch=async()=>{throw new Error('simulated Upstash outage')};
+   console.error=()=>{};
+   const {res,state}=response();
+   await publicEndpoint({method:'POST',headers:{'x-vercel-forwarded-for':'203.0.113.61'},body:fixture},res);
+   assert.equal(state.status,503);
+   assert.equal(state.payload.preview,undefined);
+ }finally{
+   console.error=oldError;
+   global.fetch=oldFetch;
+   for(const k of vars){
+     if(prior[k]===undefined)delete process.env[k];
+     else process.env[k]=prior[k];
+   }
+ }
+});
