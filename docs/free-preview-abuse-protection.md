@@ -14,15 +14,35 @@
 - On exhaustion, **return HTTP 429** with a `Retry-After` header.
 - Development/local builds continue to use the existing in-process limiter. **Do not mistake this local limiter for production protection.**
 
-## Required Vercel production environment variables
+## Vercel Marketplace Redis and staging setup
 
-Set these in the hosting service's **server-side production environment**, never in browser JavaScript or in GitHub source:
+The Upstash Marketplace connection for project `soular-14` currently provides
+`KV_REST_API_URL` and `KV_REST_API_TOKEN` to **Preview only**, along with other
+`KV_*` / `REDIS_URL` variables. Do not copy these secrets into source or
+expose them to browser JavaScript. The limiter can also use an explicitly
+configured `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` pair.
+If either of the explicit `UPSTASH_*` variables is configured, both must be
+present; the limiter does not mix credential pairs.
 
-- `UPSTASH_REDIS_REST_URL`: HTTPS REST endpoint of a provisioned Upstash Redis database.
-- `UPSTASH_REDIS_REST_TOKEN`: write-capable server-side REST token. Treat as a secret; do not use a read-only token.
-- `PREVIEW_PUBLIC_ENABLED=true`: release switch; leave **unset** until verification and launch approval.
+- Preview: `PREVIEW_REDIS_TEST_ENABLED=true` opts Preview deployments into the
+  **same shared, fail-closed limiter** used for public production previews.
+  Leave this flag unset for ordinary previews until deliberate rate-limit testing.
+  This flag is **not** the production launch switch.
+- Production: `PREVIEW_PUBLIC_ENABLED=true` is the launch switch; **leave it
+  unset** until privacy, firewall, and end-to-end verification have passed and
+  public launch is explicitly approved.
+- Production also requires a server-side write-capable Redis REST endpoint and
+  token in the Production environment. Existing Preview-only secrets do **not**
+  automatically supply Production.
 
-Creating or funding a Redis resource is **not** part of this code change and may have usage costs. Never commit credentials.
+Preview verification: deploy the feature branch after setting
+`PREVIEW_REDIS_TEST_ENABLED=true` for Preview. Use only fictional birth inputs.
+Confirm requests 1-5 pass, request 6 responds 429 with Retry-After,
+and a Redis outage/missing credentials responds 503 before chart calculation.
+Check the deployed endpoint and logs; passing mocked unit tests alone does not
+prove connectivity to the real Upstash database.
+
+Creating or upgrading a Redis resource may have usage costs. Never commit credentials.
 
 ## Required launch checks
 
