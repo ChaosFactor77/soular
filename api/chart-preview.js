@@ -49,7 +49,13 @@ async function handler(req,res) {
       JSON.stringify(req.body).length > 1600) {
     return res.status(422).json({error:'Enter your birth date, exact time and birthplace.'});
   }
-  if (process.env.VERCEL_ENV === 'production') {
+  // Production always uses shared Redis when public access is enabled.
+  // Preview can opt in for integration testing without touching production.
+  const useSharedLimiter =
+    process.env.VERCEL_ENV === 'production' ||
+    (process.env.VERCEL_ENV === 'preview' &&
+      process.env.PREVIEW_REDIS_TEST_ENABLED === 'true');
+  if (useSharedLimiter) {
     const limit = await checkProductionPreviewLimit(req);
     if (!limit.allowed) {
       if (limit.unavailable) {
