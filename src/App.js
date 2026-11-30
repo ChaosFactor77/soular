@@ -240,12 +240,12 @@ function App() {
         </div>
         <h2 className="cta-title">The stars have been waiting<br/>to speak with you.</h2>
         <p className="cta-sub">See your basic chart on this page. No email or account needed.</p>
-        <a href="/signup" onClick={(e) => { e.preventDefault(); setPage("auth"); }} className="btn-primary">Discover what YOUR stars say</a>
+        <a href="/preview" onClick={(e) => { e.preventDefault(); setPage("preview"); }} className="btn-primary">View your free chart</a>
       </section>
 
       <footer className="footer">
         <div className="footer-logo">Soular</div>
-        <div className="footer-text">Your soul. Your stars. Your journey. · © 2025 Soular</div>
+        <div className="footer-text">Your soul. Your stars. Your journey. · © {new Date().getFullYear()} Soular · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></div>
         <div className="footer-text">Made with love and cosmic intention</div>
       </footer>
     </div>
