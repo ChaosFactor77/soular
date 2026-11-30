@@ -97,3 +97,121 @@ test('free entry points and privacy links stay accessible without signup',()=>{
  assert.ok(auth.includes('placeholder="Your name"'));
  assert.ok(!auth.includes('placeholder="Lainie Sisson"'));
 });
+
+test('production refuses missing shared limiter configuration even when preview is enabled',async()=>{
+ const previous={
+   vercel:process.env.VERCEL_ENV,
+   enabled:process.env.PREVIEW_PUBLIC_ENABLED,
+   url:process.env.UPSTASH_REDIS_REST_URL,
+   token:process.env.UPSTASH_REDIS_REST_TOKEN
+ };
+ try{
+   process.env.VERCEL_ENV='production';
+   process.env.PREVIEW_PUBLIC_ENABLED='true';
+   delete process.env.UPSTASH_REDIS_REST_URL;
+   delete process.env.UPSTASH_REDIS_REST_TOKEN;
+   const {res,state}=response();
+   await publicEndpoint({method:'POST',headers:{'x-vercel-forwarded-for':'203.0.113.40'},body:fixture},res);
+   assert.equal(state.status,503);
+   assert.equal(state.payload.preview,undefined);
+ }finally{
+   for(const [name,key] of [
+     ['VERCEL_ENV','vercel'],['PREVIEW_PUBLIC_ENABLED','enabled'],
+     ['UPSTASH_REDIS_REST_URL','url'],['UPSTASH_REDIS_REST_TOKEN','token']
+   ]) {
+     if(previous[key]===undefined)delete process.env[name];
+     else process.env[name]=previous[key];
+   }
+ }
+});
+
+test('distributed production limiter is consulted before chart calculation',async()=>{
+ const previous={
+   vercel:process.env.VERCEL_ENV,
+   enabled:process.env.PREVIEW_PUBLIC_ENABLED,
+   url:process.env.UPSTASH_REDIS_REST_URL,
+   token:process.env.UPSTASH_REDIS_REST_TOKEN,
+   fetch:global.fetch
+ };
+ try {
+   process.env.VERCEL_ENV='production';
+   process.env.PREVIEW_PUBLIC_ENABLED='true';
+   process.env.UPSTASH_REDIS_REST_URL='https://example-counter.upstash.io';
+   process.env.UPSTASH_REDIS_REST_TOKEN='test-only-server-secret';
+   const calls=[];
+   global.fetch=async (url,options)=>{
+     calls.push({url,options});
+     return {ok:true,json:async()=>({result:[1,0]})};
+   };
+   const {res,state}=response();
+   await publicEndpoint({
+     method:'POST',
+     headers:{
+       'x-vercel-forwarded-for':'203.0.113.41',
+       'x-forwarded-for':'198.51.100.5'
+     },
+     body:fixture
+   },res);
+   assert.equal(state.status,200);
+   assert.ok(state.payload.preview);
+   assert.equal(calls.length,1);
+   assert.equal(calls[0].url,'https://example-counter.upstash.io/');
+   assert.equal(calls[0].options.headers.Authorization,'Bearer test-only-server-secret');
+   const parsed=JSON.parse(calls[0].options.body);
+   assert.equal(parsed[0],'EVAL');
+   assert.equal(parsed[2],'2');
+   assert.equal(parsed[5],'5');
+   assert.equal(parsed[7],'600');
+   assert.ok(!calls[0].options.body.includes('203.0.113.41'));
+   assert.ok(!calls[0].options.body.includes('198.51.100.5'));
+   assert.ok(!calls[0].options.body.includes(fixture.birth_date));
+   assert.equal(state.headers['Cache-Control'],'no-store');
+ }finally{
+   global.fetch=previous.fetch;
+   for(const [name,key] of [
+     ['VERCEL_ENV','vercel'],['PREVIEW_PUBLIC_ENABLED','enabled'],
+     ['UPSTASH_REDIS_REST_URL','url'],['UPSTASH_REDIS_REST_TOKEN','token']
+   ]) {
+     if(previous[key]===undefined)delete process.env[name];
+     else process.env[name]=previous[key];
+   }
+ }
+});
+
+test('production rate exhaustion returns 429 and Retry-After without chart',async()=>{
+ const previous={
+   vercel:process.env.VERCEL_ENV,
+   enabled:process.env.PREVIEW_PUBLIC_ENABLED,
+   url:process.env.UPSTASH_REDIS_REST_URL,
+   token:process.env.UPSTASH_REDIS_REST_TOKEN,
+   fetch:global.fetch
+ };
+ try{
+   process.env.VERCEL_ENV='production';
+   process.env.PREVIEW_PUBLIC_ENABLED='true';
+   process.env.UPSTASH_REDIS_REST_URL='https://example-counter.upstash.io';
+   process.env.UPSTASH_REDIS_REST_TOKEN='test-only-server-secret';
+   global.fetch=async()=>({ok:true,json:async()=>({result:[0,120]})});
+   const {res,state}=response();
+   await publicEndpoint({method:'POST',headers:{'x-vercel-forwarded-for':'203.0.113.42'},body:fixture},res);
+   assert.equal(state.status,429);
+   assert.equal(state.headers['Retry-After'],'120');
+   assert.equal(state.payload.preview,undefined);
+ }finally{
+   global.fetch=previous.fetch;
+   for(const [name,key] of [
+     ['VERCEL_ENV','vercel'],['PREVIEW_PUBLIC_ENABLED','enabled'],
+     ['UPSTASH_REDIS_REST_URL','url'],['UPSTASH_REDIS_REST_TOKEN','token']
+   ]) {
+     if(previous[key]===undefined)delete process.env[name];
+     else process.env[name]=previous[key];
+   }
+ }
+});
+
+test('invalid or missing trusted IP is blocked in production despite spoofed forwarded headers',async()=>{
+ const {trustedClientIp}=require('../api/_lib/preview-rate-limit.cjs');
+ assert.equal(trustedClientIp({headers:{'x-forwarded-for':'198.51.100.5'}}),null);
+ assert.equal(trustedClientIp({headers:{'x-vercel-forwarded-for':'not-an-ip'}}),null);
+ assert.equal(trustedClientIp({headers:{'x-vercel-forwarded-for':'203.0.113.45, 198.51.100.7'}}),'203.0.113.45');
+});
