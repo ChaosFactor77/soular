@@ -24,7 +24,7 @@ test('basic preview contains only Sun/Moon/Rising and HD type/authority',()=>{
  assert.deepEqual(Object.keys(preview.humanDesign).sort(),['authority','type']);
  assert.equal(preview.astrology.sunSign,'Taurus');
  const s=JSON.stringify(preview);
- for(const forbidden of ['birth_date','birth_city','longitude','channels','gate','personality','design','1990-05-15','Chicago']){
+ for(const forbidden of ['birth_date','birth_city','longitude','channels','gate','personality','definedChannels','1990-05-15','Chicago']){
    assert.equal(s.toLowerCase().includes(forbidden.toLowerCase()),false,forbidden);
  }
 });

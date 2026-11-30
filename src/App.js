@@ -3,9 +3,11 @@ import './App.css';
 import Cosmyra from './Cosmyra';
 import Auth from './Auth';
 import BirthForm from './BirthForm';
+import GuestBirthForm from './GuestBirthForm';
+import FreeChartPreview from './FreeChartPreview';
 
 function App() {
-window.scrollTo(0, 0);
+
   const canvasRef = useRef(null);
   const [isAnnual, setIsAnnual] = useState(false);
   const [page, setPage] = useState("landing");
@@ -61,6 +63,19 @@ window.scrollTo(0, 0);
     return () => cancelAnimationFrame(animId);
   }, []);
 
+  if (page === "preview") {
+    return <div className="app"><canvas ref={canvasRef} className="starfield" />
+      <GuestBirthForm onComplete={result => { setChartData({preview:result}); setPage("free-results"); }}
+        onBack={() => setPage("landing")} />
+    </div>;
+  }
+  if (page === "free-results") {
+    return <div className="app"><canvas ref={canvasRef} className="starfield" />
+      <FreeChartPreview preview={chartData?.preview}
+        onAgain={() => { setChartData(null); setPage("preview"); }}
+        onExplore={() => { setChartData(null); setPage("landing"); }} />
+    </div>;
+  }
   if (page === "auth") {
     return (
       <div className="app">
@@ -74,10 +89,11 @@ window.scrollTo(0, 0);
     return (
       <div className="app">
         <canvas ref={canvasRef} className="starfield" />
-        <BirthForm user={user} onComplete={(chartData) => {
-          setChartData(chartData);
-          setPage("app");
-        }} />
+        <BirthForm user={user} onBack={() => setPage("landing")}
+          onComplete={result => {
+            setChartData(result);
+            setPage(result.verifiedChart ? "app" : "free-results");
+          }} />
       </div>
     );
   }
@@ -92,6 +108,11 @@ window.scrollTo(0, 0);
         <section className="section" style={{paddingTop: "8rem"}}>
           <p className="section-label">Ask YOUR Stars</p>
           <h2 className="section-title">Cosmyra is waiting</h2>
+          <div className="paid-overview">
+            <p className="section-label">Your chart</p>
+            <h3>{chartData?.verifiedChart?.astrology?.sunSign} Sun · {chartData?.verifiedChart?.astrology?.risingSign} Rising</h3>
+            <p>{chartData?.saved ? "You chose to save this chart to your account." : "Your birth details and chart were not saved."}</p>
+          </div>
           <Cosmyra chartData={chartData} />
         </section>
       </div>
@@ -107,7 +128,7 @@ window.scrollTo(0, 0);
         <ul className="nav-links">
           <li><a href="#features">How it works</a></li>
           <li><a href="#pricing">Pricing</a></li>
-          <li><a href="/signup" className="nav-cta">Begin your journey</a></li>
+          <li><a href="/signup" className="nav-cta" onClick={e=>{e.preventDefault();setPage("auth");}}>Member sign-in</a></li>
         </ul>
       </nav>
 
@@ -121,10 +142,10 @@ window.scrollTo(0, 0);
         <p className="hero-eyebrow">Astrology · Human Design · AI Insight</p>
         <div className="hero-feature-name">Ask <em>YOUR</em> Stars</div>
         <div className="hero-actions">
-          <a href="/signup" onClick={(e) => { e.preventDefault(); setPage("auth"); }} className="btn-primary">Discover what YOUR stars say</a>
+          <a href="/preview" onClick={e=>{e.preventDefault();setPage("preview");}} className="btn-primary">View your free chart</a>
           <a href="#features" className="btn-ghost">See how it works</a>
         </div>
-        <p className="hero-trial">72 hours free &nbsp;·&nbsp; no credit card required</p>
+        <p className="hero-trial">Free basic preview · no email, account, or card required</p>
       </section>
 
       <section className="section" id="features">
@@ -164,7 +185,7 @@ window.scrollTo(0, 0);
       <section className="section" id="pricing">
         <p className="section-label">Begin your journey</p>
         <h2 className="section-title">Choose your path</h2>
-        <p className="section-sub">Start free for 72 hours. No credit card. No commitment. Just you and your stars.</p>
+        <p className="section-sub">Begin with a free preview on this page. Expanded member reports and delivery are in development.</p>
         <div className="billing-toggle">
           <span className={"btog-label" + (!isAnnual ? " on" : "")}>Monthly</span>
           <div className={"btog-track" + (isAnnual ? " annual" : "")} onClick={() => setIsAnnual(!isAnnual)}>
@@ -177,17 +198,17 @@ window.scrollTo(0, 0);
           <div className="pricing-card">
             <div className="plan-name">Stargazer</div>
             <div className="plan-price">$0</div>
-            <div className="plan-period">72-hour free trial · no card needed</div>
+            <div className="plan-period">Basic preview · no card or account needed</div>
             <ul className="plan-features">
-              <li>Your natal chart generated</li>
-              <li>3 Ask YOUR Stars questions</li>
-              <li>1 daily horoscope preview</li>
+              <li>Sun, Moon and Rising signs</li>
+              <li>Human Design type and authority</li>
+              <li>Results visible on-page for screenshots</li>
             </ul>
-            <a href="/signup" className="plan-btn outline">Start free trial</a>
+            <a href="/preview" onClick={e=>{e.preventDefault();setPage("preview");}} className="plan-btn outline">View free preview</a>
           </div>
           <div className="pricing-card featured">
             <div className="featured-tag">Most popular</div>
-            <div className="plan-name">Cosmic</div>
+            <div className="plan-name">Cosmic (planned)</div>
             <div className="plan-price">{isAnnual ? "$10" : "$12"}<span>/mo</span></div>
             <div className="plan-period">{isAnnual ? "Billed $120 annually · save $24" : "Billed monthly"}</div>
             <ul className="plan-features">
@@ -196,10 +217,10 @@ window.scrollTo(0, 0);
               <li>10 Ask YOUR Stars questions/month</li>
               <li>Question history saved</li>
             </ul>
-            <a href="/signup" onClick={(e) => { e.preventDefault(); setPage("auth"); }} className="plan-btn solid">Begin your journey</a>
+            <a href="/signup" onClick={e=>{e.preventDefault();setPage("auth");}} className="plan-btn solid">Create an account</a>
           </div>
           <div className="pricing-card">
-            <div className="plan-name">Oracle</div>
+            <div className="plan-name">Oracle (planned)</div>
             <div className="plan-price">{isAnnual ? "$20" : "$24"}<span>/mo</span></div>
             <div className="plan-period">{isAnnual ? "Billed $240 annually · save $48" : "Billed monthly"}</div>
             <ul className="plan-features">
@@ -208,7 +229,7 @@ window.scrollTo(0, 0);
               <li>Human Design bodygraph</li>
               <li>3 friend and family charts</li>
             </ul>
-            <a href="/signup" className="plan-btn outline">Go Oracle</a>
+            <a href="/signup" onClick={e=>{e.preventDefault();setPage("auth");}} className="plan-btn outline">Create an account</a>
           </div>
         </div>
       </section>
@@ -218,7 +239,7 @@ window.scrollTo(0, 0);
           <div className="cta-glyph">☽</div>
         </div>
         <h2 className="cta-title">The stars have been waiting<br/>to speak with you.</h2>
-        <p className="cta-sub">72 hours free. No card. Just your birth data and an open question.</p>
+        <p className="cta-sub">See your basic chart on this page. No email or account needed.</p>
         <a href="/signup" onClick={(e) => { e.preventDefault(); setPage("auth"); }} className="btn-primary">Discover what YOUR stars say</a>
       </section>
 

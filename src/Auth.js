@@ -5,6 +5,7 @@ export default function Auth({ onAuth }) {
   const [mode, setMode] = useState("signup");
   const [form, setForm] = useState({ email: "", password: "", name: "" });
   const [loading, setLoading] = useState(false);
+  const [noticeAccepted, setNoticeAccepted] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
@@ -18,6 +19,11 @@ export default function Auth({ onAuth }) {
     setError("");
 
     if (mode === "signup") {
+      if (!noticeAccepted) {
+        setError("Please read and acknowledge the account privacy information.");
+        setLoading(false);
+        return;
+      }
       const { error } = await supabase.auth.signUp({
         email: form.email,
         password: form.password,
@@ -79,17 +85,22 @@ export default function Auth({ onAuth }) {
         {mode === "signup" && (
           <p className="auth-legal">
             By creating an account you agree to our{" "}
-            <a href="/terms" target="_blank">Terms of Service</a> and{" "}
-            <a href="/privacy" target="_blank">Privacy Policy</a>.
+            <a href="/terms.html" target="_blank" rel="noopener noreferrer">Terms of Service</a> and{" "}
+            <a href="/privacy.html" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.
           </p>
         )}
 
+        {mode === "signup" && <label className="guest-checkbox">
+          <input type="checkbox" checked={noticeAccepted}
+            onChange={e => setNoticeAccepted(e.target.checked)} />
+          <span>I understand that creating an account stores my email and authentication information. Birth-chart saving and marketing are separate choices.</span>
+        </label>}
         <button className="auth-submit" onClick={handleSubmit} disabled={loading}>
           {loading ? "One moment..." : mode === "signup" ? "Create my account" : "Sign in"}
         </button>
 
         {mode === "signup" && (
-          <p className="auth-trial">✦ 72 hours free · no credit card required</p>
+          <p className="auth-trial">✦ For a free chart preview, you do not need to register.</p>
         )}
       </div>
     </div>
