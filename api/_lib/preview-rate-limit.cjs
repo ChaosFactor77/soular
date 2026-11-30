@@ -37,8 +37,15 @@ function trustedClientIp(req) {
 }
 
 async function checkProductionPreviewLimit(req) {
-  const endpoint = process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  // Upstash's Vercel Marketplace connection provides the KV_* names.
+  // Prefer an explicitly configured UPSTASH_* pair; never mix credentials.
+  const hasExplicitUpstash = Boolean(
+    process.env.UPSTASH_REDIS_REST_URL || process.env.UPSTASH_REDIS_REST_TOKEN
+  );
+  const endpoint = hasExplicitUpstash
+    ? process.env.UPSTASH_REDIS_REST_URL : process.env.KV_REST_API_URL;
+  const token = hasExplicitUpstash
+    ? process.env.UPSTASH_REDIS_REST_TOKEN : process.env.KV_REST_API_TOKEN;
   const ip = trustedClientIp(req);
   if (!endpoint || !token || !ip) return {allowed:false, unavailable:true};
 
