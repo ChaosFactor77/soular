@@ -65,7 +65,7 @@ export default function Auth({ onAuth }) {
         {mode === "signup" && (
           <div className="auth-field">
             <label>Your name</label>
-            <input name="name" value={form.name} onChange={handleChange} placeholder="Lainie Sisson" />
+            <input name="name" value={form.name} onChange={handleChange} placeholder="Your name" />
           </div>
         )}
 
